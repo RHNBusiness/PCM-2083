@@ -6,8 +6,21 @@ import AuthScreen from './AuthScreen'
 
 type AppRole = 'super_admin' | 'teacher' | 'student'
 type AccountStatus = 'pending' | 'active' | 'suspended'
-type AuthScreenMode = 'loading' | 'sign-in' | 'pending' | 'suspended' | 'profile-missing' | 'error'
+type AuthScreenMode =
+  | 'loading'
+  | 'sign-in'
+  | 'forgot-password'
+  | 'recovery-email-sent'
+  | 'password-recovery'
+  | 'password-reset-success'
+  | 'password-recovery-error'
+  | 'pending'
+  | 'suspended'
+  | 'profile-missing'
+  | 'error'
 type AuthGateMode = AuthScreenMode | 'active'
+const PASSWORD_RECOVERY_REDIRECT_URL =
+  'https://pcm-2083-py0kj59h8-startup-of-rhn.vercel.app/'
 
 export type AuthenticatedProfile = {
   id: string
@@ -56,6 +69,8 @@ function AuthGate({ children }: AuthGateProps) {
   const [busy, setBusy] = useState(false)
   const requestId = useRef(0)
   const mounted = useRef(false)
+  const recoverySession = useRef(false)
+  const recoveryCallbackIntent = useRef(false)
 
   const loadProfile = useCallback(async (userId: string, currentRequestId: number) => {
     try {
@@ -124,9 +139,49 @@ function AuthGate({ children }: AuthGateProps) {
     let active = true
     let authEventReceived = false
     mounted.current = true
+    const queryParams = new URLSearchParams(window.location.search)
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    recoveryCallbackIntent.current =
+      queryParams.get('type') === 'recovery' ||
+      hashParams.get('type') === 'recovery' ||
+      queryParams.has('error_code') ||
+      hashParams.has('error_code')
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       authEventReceived = true
+
+      if (event === 'PASSWORD_RECOVERY') {
+        recoverySession.current = true
+        recoveryCallbackIntent.current = true
+        requestId.current += 1
+        setProfile(null)
+        setMessage('')
+        setMode('password-recovery')
+        return
+      }
+
+      if (event === 'SIGNED_OUT') {
+        recoverySession.current = false
+        recoveryCallbackIntent.current = false
+        applySession(null)
+        return
+      }
+
+      if (recoverySession.current) {
+        return
+      }
+
+      if (recoveryCallbackIntent.current) {
+        if (event === 'INITIAL_SESSION' && !session) {
+          setMessage('This password recovery link is invalid or expired. Request a new one.')
+          setMode('password-recovery-error')
+        } else if (session) {
+          setMessage('We could not verify this password recovery link. Request a new one.')
+          setMode('password-recovery-error')
+        }
+        return
+      }
+
       applySession(session)
     })
 
@@ -138,6 +193,12 @@ function AuthGate({ children }: AuthGateProps) {
           console.error('Unable to restore the Supabase session.', error)
           setMessage('We could not verify your session. Please try again.')
           setMode('error')
+          return
+        }
+
+        if (recoveryCallbackIntent.current && !recoverySession.current) {
+          setMessage('This password recovery link is invalid or expired. Request a new one.')
+          setMode('password-recovery-error')
           return
         }
 
@@ -171,6 +232,74 @@ function AuthGate({ children }: AuthGateProps) {
     } catch (error) {
       console.error('Supabase sign-in failed.', error)
       setMessage('Unable to sign in right now. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    setBusy(true)
+    setMessage('')
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: PASSWORD_RECOVERY_REDIRECT_URL,
+      })
+
+      if (error) {
+        console.error('Password recovery request failed.', error)
+        setMessage('We could not send a recovery email. Check the address and try again.')
+        return
+      }
+
+      setMode('recovery-email-sent')
+    } catch (error) {
+      console.error('Password recovery request failed.', error)
+      setMessage('We could not send a recovery email right now. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const updatePassword = useCallback(async (password: string) => {
+    setBusy(true)
+    setMessage('')
+
+    try {
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) {
+        console.error('Password update failed.', error)
+        setMessage('Your password could not be updated. Please try again.')
+        return false
+      }
+
+      setMessage('')
+      setMode('password-reset-success')
+      return true
+    } catch (error) {
+      console.error('Password update failed.', error)
+      setMessage('Your password could not be updated right now. Please try again.')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const returnToSignIn = useCallback(async () => {
+    setBusy(true)
+    setMessage('')
+
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
+
+      recoverySession.current = false
+      recoveryCallbackIntent.current = false
+      setProfile(null)
+      setMode('sign-in')
+    } catch (error) {
+      console.error('Unable to close the password recovery session.', error)
+      setMessage('We could not safely end the current session. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -213,6 +342,11 @@ function AuthGate({ children }: AuthGateProps) {
     }
   }, [applySession])
 
+  const showForgotPassword = useCallback(() => {
+    setMessage('')
+    setMode('forgot-password')
+  }, [])
+
   if (mode === 'active' && profile) {
     return <>{children({ profile, onSignOut: signOut })}</>
   }
@@ -229,6 +363,10 @@ function AuthGate({ children }: AuthGateProps) {
       onSignIn={signIn}
       onSignOut={signOut}
       onRetry={retrySessionCheck}
+      onForgotPassword={showForgotPassword}
+      onRequestPasswordReset={requestPasswordReset}
+      onUpdatePassword={updatePassword}
+      onReturnToSignIn={returnToSignIn}
     />
   )
 }

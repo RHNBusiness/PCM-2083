@@ -598,6 +598,23 @@ footer {
   opacity: 0.7;
 }
 
+.auth-link {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #96702f;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-link:hover {
+  color: #75551f;
+}
+
 .auth-error {
   padding: 11px 13px;
   border: 1px solid #e5caca;
@@ -606,6 +623,16 @@ footer {
   color: #9c3434;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.auth-success {
+  padding: 13px 15px;
+  border: 1px solid #d5e5d7;
+  border-radius: 8px;
+  background: #f3f8f3;
+  color: #426d4c;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .auth-actions {
