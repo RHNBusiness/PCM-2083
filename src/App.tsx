@@ -3,18 +3,35 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { navigation, pageDetails } from './app/navigation'
 import type { PageName } from './app/navigation'
+import SectionHeading from './components/ui/SectionHeading'
+import EmptyState from './components/ui/EmptyState'
+import AnnouncementCard from './features/announcements/AnnouncementCard'
+import type { Announcement } from './features/announcements/types'
+import ClassroomsPage from './features/classrooms/ClassroomsPage'
+import OverviewPage from './features/overview/OverviewPage'
+import WelcomeBanner from './components/ui/WelcomeBanner'
+import AuthGate from './features/auth/AuthGate'
+import type { AuthenticatedProfile } from './features/auth/AuthGate'
+import StudentApprovalQueue from './features/auth/StudentApprovalQueue'
+import AppShell from './layouts/AppShell'
 import './App.css'
 
-type Announcement = {
-  id: number
-  title: string
-  message: string
-  priority: string
-  date: string
-  pinned: boolean
+function App() {
+  return (
+    <AuthGate>
+      {({ profile, onSignOut }) => (
+        <AuthenticatedApp profile={profile} onSignOut={onSignOut} />
+      )}
+    </AuthGate>
+  )
 }
 
-function App() {
+type AuthenticatedAppProps = {
+  profile: AuthenticatedProfile
+  onSignOut: () => Promise<void>
+}
+
+function AuthenticatedApp({ profile, onSignOut }: AuthenticatedAppProps) {
   const [activePage, setActivePage] = useState<PageName>('Overview')
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [title, setTitle] = useState('')
@@ -27,6 +44,8 @@ function App() {
   const sortedAnnouncements = [...announcements].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned)
   )
+
+  const openAnnouncements = () => setActivePage('Announcements')
 
   const publishAnnouncement = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -99,328 +118,43 @@ function App() {
     )
   }
 
-  const priorityColor = (value: string) => {
-    if (value === 'Urgent') return '#b94141'
-    if (value === 'Important') return '#a77a2e'
-    return '#47765c'
-  }
-
-  const announcementCard = (item: Announcement, showActions = false) => (
-    <article
-      key={item.id}
-      style={{
-        padding: '22px',
-        border: item.pinned ? '1px solid #c49a52' : '1px solid #e9e3d8',
-        borderRadius: '14px',
-        marginBottom: '16px',
-        background: '#fff',
-        boxShadow: item.pinned ? '0 4px 15px #c49a5215' : 'none',
-      }}
-    >
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '10px',
-        marginBottom: '14px',
-      }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{
-            background: `${priorityColor(item.priority)}18`,
-            color: priorityColor(item.priority),
-            padding: '6px 12px',
-            borderRadius: '30px',
-            fontSize: '11px',
-            fontWeight: 700,
-          }}>
-            {item.priority.toUpperCase()}
-          </span>
-
-          {item.pinned && (
-            <span style={{
-              background: '#c49a5220',
-              color: '#9a702f',
-              padding: '6px 12px',
-              borderRadius: '30px',
-              fontSize: '11px',
-              fontWeight: 700,
-            }}>
-              📌 PINNED
-            </span>
-          )}
-        </div>
-
-        <span style={{ fontSize: '12px', color: '#888' }}>
-          {item.date}
-        </span>
-      </div>
-
-      <h3 style={{
-        margin: '0 0 10px',
-        color: '#202124',
-        fontSize: '19px',
-      }}>
-        {item.title}
-      </h3>
-
-      <p style={{
-        margin: 0,
-        color: '#626262',
-        fontSize: '14px',
-        lineHeight: 1.8,
-        whiteSpace: 'pre-wrap',
-      }}>
-        {item.message}
-      </p>
-
-      {showActions && (
-        <div style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          flexWrap: 'wrap',
-          gap: '9px',
-          marginTop: '20px',
-        }}>
-          <button
-            type="button"
-            onClick={() => togglePin(item.id)}
-            style={{
-              padding: '9px 13px',
-              borderRadius: '8px',
-              border: '1px solid #e4d2ae',
-              background: '#fbf6ec',
-              color: '#96702f',
-              cursor: 'pointer',
-            }}
-          >
-            {item.pinned ? 'Unpin' : '📌 Pin'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => editAnnouncement(item)}
-            style={{
-              padding: '9px 13px',
-              borderRadius: '8px',
-              border: '1px solid #d5dce8',
-              background: '#f3f6fb',
-              color: '#45628b',
-              cursor: 'pointer',
-            }}
-          >
-            ✎ Edit
-          </button>
-
-          <button
-            type="button"
-            onClick={() => deleteAnnouncement(item.id)}
-            style={{
-              padding: '9px 13px',
-              borderRadius: '8px',
-              border: '1px solid #e5caca',
-              background: '#fff7f7',
-              color: '#b94141',
-              cursor: 'pointer',
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      )}
-    </article>
-  )
+  const profileName = profile.full_name.trim() || 'PCM User'
+  const profileRole = {
+    super_admin: 'Super Admin',
+    teacher: 'Teacher',
+    student: 'Student',
+  }[profile.role]
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-icon">P</div>
-          <div>
-            <h2>PCM 2083</h2>
-            <span>PRANITA ACADEMY</span>
-          </div>
-        </div>
-
-        <div className="batch-label">BBA · BATCH 2083</div>
-        <p className="menu-heading">MAIN MENU</p>
-
-        <nav>
-          {navigation.map(item => (
-            <button
-              key={item.name}
-              className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-              onClick={() => setActivePage(item.name)}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {item.name}
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="help-card">
-            <span>✦</span>
-            <h3>Your academic community</h3>
-            <p>One Batch. One Community.</p>
-          </div>
-
-          <div className="profile-mini">
-            <div className="avatar">R</div>
-            <div>
-              <strong>Super Admin</strong>
-              <span>Platform Administrator</span>
-            </div>
-            <span className="dots">•••</span>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div>
-            <span className="breadcrumb">PCM 2083 / </span>
-            <strong>{activePage}</strong>
-          </div>
-          <div className="top-actions">
-            <button className="notification">♧<i /></button>
-            <div className="top-avatar">R</div>
-          </div>
-        </header>
-
-        <div className="page-content">
-
+    <AppShell
+      activePage={activePage}
+      onNavigate={setActivePage}
+      profileName={profileName}
+      profileRole={profileRole}
+      onSignOut={onSignOut}
+    >
           {activePage === 'Overview' ? (
             <>
-              <section className="welcome-banner">
-                <div className="welcome-text">
-                  <span className="eyebrow">PRANITA ACADEMY OF MANAGEMENT</span>
-                  <h1>Welcome to PCM 2083.</h1>
-                  <p>Your academic community, connected in one place.</p>
-                  <button
-                    className="gold-button"
-                    onClick={() => setActivePage('Announcements')}
-                  >
-                    Explore announcements <span>→</span>
-                  </button>
-                </div>
-
-                <div className="banner-emblem">
-                  <div className="emblem-ring">
-                    <span>✦</span>
-                    <strong>PCM</strong>
-                    <small>2083</small>
-                    <span>✦</span>
-                  </div>
-                </div>
-              </section>
-
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">YOUR COMMUNITY</span>
-                  <h2>Platform Overview</h2>
-                </div>
-                <span className="live-label"><i /> Platform preview</span>
-              </div>
-
-              <section className="stats-grid">
-                <div className="stat-card">
-                  <span className="stat-icon gold">♙</span>
-                  <span className="stat-label">Total Students</span>
-                  <strong>—</strong>
-                  <small>Student accounts</small>
-                </div>
-
-                <div className="stat-card">
-                  <span className="stat-icon blue">♧</span>
-                  <span className="stat-label">Teachers</span>
-                  <strong>—</strong>
-                  <small>Assigned educators</small>
-                </div>
-
-                <div className="stat-card">
-                  <span className="stat-icon green">▦</span>
-                  <span className="stat-label">Subjects</span>
-                  <strong>5</strong>
-                  <small>Academic classrooms</small>
-                </div>
-
-                <div className="stat-card">
-                  <span className="stat-icon purple">▣</span>
-                  <span className="stat-label">Assignments</span>
-                  <strong>—</strong>
-                  <small>Academic activities</small>
-                </div>
-              </section>
-
-              <section className="content-grid">
-                <div className="content-card announcement-card">
-                  <div className="card-heading">
-                    <div>
-                      <span className="eyebrow">STAY INFORMED</span>
-                      <h3>Latest Announcements</h3>
-                    </div>
-                    <button onClick={() => setActivePage('Announcements')}>
-                      View all →
-                    </button>
-                  </div>
-
-                  {announcements.length === 0 ? (
-                    <div className="empty-state">
-                      <div className="empty-icon">▤</div>
-                      <strong>Welcome to your new academic home</strong>
-                      <p>Important college announcements will appear here.</p>
-                    </div>
-                  ) : (
-                    <div style={{ padding: '15px' }}>
-                      {sortedAnnouncements.slice(0, 2).map(item =>
-                        announcementCard(item)
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="content-card events-card">
-                  <div className="card-heading">
-                    <div>
-                      <span className="eyebrow">PLAN AHEAD</span>
-                      <h3>Upcoming Events</h3>
-                    </div>
-                    <span className="calendar-icon">▦</span>
-                  </div>
-                  <div className="empty-state">
-                    <div className="empty-icon">◷</div>
-                    <strong>Your calendar starts here</strong>
-                    <p>Academic dates and events will appear here.</p>
-                  </div>
-                </div>
-              </section>
+              <OverviewPage
+                announcements={announcements}
+                sortedAnnouncements={sortedAnnouncements}
+                onOpenAnnouncements={openAnnouncements}
+              />
+              {profile.role === 'super_admin' && <StudentApprovalQueue />}
             </>
-          ) : activePage === 'Announcements' ? (
+          ) : activePage === 'Announcements' && profile.role === 'super_admin' ? (
             <>
-              <section className="welcome-banner">
-                <div className="welcome-text">
-                  <span className="eyebrow">SUPER ADMINISTRATION</span>
-                  <h1>Announcements.</h1>
-                  <p>Share important updates with your BBA 2083 community.</p>
-                </div>
-                <div className="banner-emblem">
-                  <div className="emblem-ring">
-                    <span>✦</span>
-                    <strong>PCM</strong>
-                    <small>2083</small>
-                    <span>✦</span>
-                  </div>
-                </div>
-              </section>
+              <WelcomeBanner
+                eyebrow="SUPER ADMINISTRATION"
+                title="Announcements."
+                description="Share important updates with your BBA 2083 community."
+              />
 
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">ANNOUNCEMENT MANAGEMENT</span>
-                  <h2>{editingId !== null ? 'Edit announcement' : 'Create an announcement'}</h2>
-                </div>
-                <span className="live-label"><i /> Super Admin</span>
-              </div>
+              <SectionHeading
+                eyebrow="ANNOUNCEMENT MANAGEMENT"
+                title={editingId !== null ? 'Edit announcement' : 'Create an announcement'}
+                trailing={<span className="live-label"><i /> Super Admin</span>}
+              />
 
               <div className="content-card" style={{ padding: '25px' }}>
                 <form onSubmit={publishAnnouncement}>
@@ -534,230 +268,70 @@ function App() {
                 </form>
               </div>
 
-              <div className="section-heading" style={{ marginTop: '35px' }}>
-                <div>
-                  <span className="eyebrow">PUBLISHED UPDATES</span>
-                  <h2>All announcements ({announcements.length})</h2>
-                </div>
-                <span className="live-label">
-                  📌 {announcements.filter(item => item.pinned).length} pinned
-                </span>
-              </div>
+              <SectionHeading
+                eyebrow="PUBLISHED UPDATES"
+                title={`All announcements (${announcements.length})`}
+                trailing={
+                  <span className="live-label">
+                    📌 {announcements.filter(item => item.pinned).length} pinned
+                  </span>
+                }
+                style={{ marginTop: '35px' }}
+              />
 
               {announcements.length === 0 ? (
                 <div className="content-card">
-                  <div className="empty-state">
-                    <div className="empty-icon">▤</div>
-                    <strong>No announcements published yet</strong>
-                    <p>Your published announcements will appear here.</p>
-                  </div>
+                  <EmptyState
+                    icon="▤"
+                    title="No announcements published yet"
+                    description="Your published announcements will appear here."
+                  />
                 </div>
               ) : (
                 <div>
                   {sortedAnnouncements.map(item =>
-                    announcementCard(item, true)
+                    <AnnouncementCard
+                      key={item.id}
+                      item={item}
+                      showActions
+                      onTogglePin={togglePin}
+                      onEdit={editAnnouncement}
+                      onDelete={deleteAnnouncement}
+                    />
                   )}
                 </div>
               )}
             </>
           ) : activePage === 'Classrooms' ? (
-            <>
-              <section className="welcome-banner">
-                <div className="welcome-text">
-                  <span className="eyebrow">YOUR ACADEMIC SPACE</span>
-                  <h1>Classrooms.</h1>
-                  <p>Your five subject classrooms, arranged according to your daily college periods.</p>
-                </div>
-                <div className="banner-emblem">
-                  <div className="emblem-ring">
-                    <span>✦</span>
-                    <strong>PCM</strong>
-                    <small>2083</small>
-                    <span>✦</span>
-                  </div>
-                </div>
-              </section>
-
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">BBA · BATCH 2083</span>
-                  <h2>Your Daily Classrooms</h2>
-                </div>
-                <span className="live-label"><i /> 5 Subjects</span>
-              </div>
-
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                gap: '18px',
-                marginBottom: '24px',
-              }}>
-                {[
-                  {
-                    period: 'PERIOD 01',
-                    subject: 'Business English',
-                    time: '6:25 – 7:10 AM',
-                    icon: '📖',
-                  },
-                  {
-                    period: 'PERIOD 02',
-                    subject: 'Business Mathematics',
-                    time: '7:10 – 7:55 AM',
-                    icon: '📐',
-                  },
-                  {
-                    period: 'PERIOD 03',
-                    subject: 'Fundamentals of Business Management',
-                    time: '7:55 – 8:40 AM',
-                    icon: '💼',
-                  },
-                  {
-                    period: 'PERIOD 04',
-                    subject: 'Principal of Microeconomics',
-                    time: '8:50 – 9:35 AM',
-                    icon: '📊',
-                  },
-                  {
-                    period: 'PERIOD 05',
-                    subject: 'Fundamentals of IT',
-                    time: '9:35 – 10:15 AM',
-                    icon: '💻',
-                  },
-                ].map(subject => (
-                  <article
-                    key={subject.period}
-                    style={{
-                      padding: '23px',
-                      border: '1px solid #e9e3d8',
-                      borderRadius: '15px',
-                      background: '#fff',
-                      boxShadow: '0 4px 16px rgba(0,0,0,0.04)',
-                    }}
-                  >
-                    <div style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '20px',
-                    }}>
-                      <span style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        letterSpacing: '1px',
-                        color: '#a77a2e',
-                      }}>
-                        {subject.period}
-                      </span>
-                      <span style={{ fontSize: '26px' }}>{subject.icon}</span>
-                    </div>
-
-                    <h3 style={{
-                      minHeight: '55px',
-                      fontSize: '18px',
-                      lineHeight: 1.45,
-                      color: '#292929',
-                    }}>
-                      {subject.subject}
-                    </h3>
-
-                    <div style={{
-                      marginTop: '15px',
-                      padding: '11px',
-                      background: '#f8f5ef',
-                      borderRadius: '8px',
-                      fontSize: '13px',
-                      color: '#755d35',
-                      fontWeight: 600,
-                    }}>
-                      ◷ {subject.time}
-                    </div>
-
-                    <div style={{
-                      marginTop: '17px',
-                      paddingTop: '13px',
-                      borderTop: '1px solid #eee8df',
-                      color: '#888',
-                      fontSize: '12px',
-                    }}>
-                      BBA · BATCH 2083
-                    </div>
-                  </article>
-                ))}
-              </div>
-
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '15px',
-                padding: '19px 22px',
-                borderRadius: '12px',
-                background: '#fbf5e9',
-                border: '1px solid #ead9b8',
-              }}>
-                <span style={{ fontSize: '27px' }}>☕</span>
-                <div style={{ flex: 1 }}>
-                  <strong style={{ color: '#80612f' }}>Morning Break</strong>
-                  <p style={{ margin: '5px 0 0', color: '#80612f', fontSize: '13px' }}>
-                    8:40 – 8:50 AM · 10 minutes
-                  </p>
-                </div>
-              </div>
-            </>
+            <ClassroomsPage />
           ) : (
 
             <section>
-              <section className="welcome-banner">
-                <div className="welcome-text">
-                  <span className="eyebrow">
-                    {currentPage?.subtitle ?? 'BBA · BATCH 2083'}
-                  </span>
-                  <h1>{activePage}</h1>
-                  <p>
-                    {currentPage?.description ??
-                      'Your academic community, connected in one place.'}
-                  </p>
-                </div>
+              <WelcomeBanner
+                eyebrow={currentPage?.subtitle ?? 'BBA · BATCH 2083'}
+                title={activePage}
+                description={
+                  currentPage?.description ??
+                  'Your academic community, connected in one place.'
+                }
+              />
 
-                <div className="banner-emblem">
-                  <div className="emblem-ring">
-                    <span>✦</span>
-                    <strong>PCM</strong>
-                    <small>2083</small>
-                    <span>✦</span>
-                  </div>
-                </div>
-              </section>
-
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">BBA · BATCH 2083</span>
-                  <h2>{activePage}</h2>
-                </div>
-                <span className="live-label"><i /> Coming soon</span>
-              </div>
+              <SectionHeading
+                eyebrow="BBA · BATCH 2083"
+                title={activePage}
+                trailing={<span className="live-label"><i /> Coming soon</span>}
+              />
 
               <div className="content-card">
-                <div className="empty-state">
-                  <div className="empty-icon">
-                    {navigation.find(item => item.name === activePage)?.icon}
-                  </div>
-                  <strong>{activePage} workspace</strong>
-                  <p>
-                    This section has its own place in PCM 2083.
-                    We will build its features step by step.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={navigation.find(item => item.name === activePage)?.icon}
+                  title={`${activePage} workspace`}
+                  description="This section has its own place in PCM 2083. We will build its features step by step."
+                />
               </div>
             </section>
           )}
-
-          <footer>
-            <span>© 2026 PCM 2083 · Pranita Academy of Management</span>
-            <span>One Batch. One Community.</span>
-          </footer>
-        </div>
-      </main>
-    </div>
+    </AppShell>
   )
 }
 
